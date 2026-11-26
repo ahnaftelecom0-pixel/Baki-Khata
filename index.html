@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বাকি খাতা - ডিজিটাল হিসাব খাতা</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f766e;
+            --primary-dark: #115e59;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; max-width: 900px; margin: 0 auto; }
+        .header-title h1 { font-size: 1.4rem; font-weight: 700; }
+        .header-title p { font-size: 0.85rem; opacity: 0.9; }
+        .header-actions { display: flex; gap: 8px; }
+        .btn-sm {
+            background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);
+            color: white; padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+        }
+        .container { max-width: 900px; margin: 16px auto; padding: 0 14px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-card {
+            background: var(--card); padding: 14px; border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05); text-align: center; border-bottom: 3px solid var(--primary);
+        }
+        .stat-card.due { border-bottom-color: var(--danger); }
+        .stat-card.paid { border-bottom-color: var(--success); }
+        .stat-label { font-size: 0.8rem; color: var(--muted); }
+        .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+        .due .stat-val { color: var(--danger); }
+        .paid .stat-val { color: var(--success); }
+
+        .action-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .search-box {
+            flex: 1; min-width: 200px; padding: 11px 14px; border: 1px solid var(--border);
+            border-radius: 10px; font-size: 1rem; background: white;
+        }
+        .btn-primary {
+            background: var(--primary); color: white; border: none; padding: 11px 18px;
+            border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-primary:hover { background: var(--primary-dark); }
+
+        .customer-list { display: flex; flex-direction: column; gap: 10px; }
+        .customer-card {
+            background: var(--card); padding: 14px 16px; border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05); display: flex; justify-content: space-between;
+            align-items: center; gap: 10px; border: 1px solid var(--border);
+        }
+        .cust-info { flex: 1; cursor: pointer; }
+        .cust-name { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+        .cust-meta { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+        .cust-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+        .cust-balance { font-size: 1.15rem; font-weight: 700; color: var(--danger); }
+        .cust-balance.clear { color: var(--success); }
+        .memo-btn {
+            background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+            padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+        }
+
+        /* Modal */
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+            z-index: 200; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
+        }
+        .modal.active { display: flex; }
+        .modal-box {
+            background: white; width: 100%; max-width: 520px; border-radius: 14px;
+            padding: 20px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .modal-header h2 { font-size: 1.2rem; }
+        .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+        .form-group input, .form-group textarea {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
+        }
+        .tx-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+        .btn-due { background: var(--danger); color: white; border: none; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-pay { background: var(--success); color: white; border: none; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .tx-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.9rem;
+        }
+        .tx-due { color: var(--danger); font-weight: 700; }
+        .tx-pay { color: var(--success); font-weight: 700; }
+        .del-btn { background: #fee2e2; color: #b91c1c; border: none; padding: 3px 8px; border-radius: 5px; font-size: 0.75rem; cursor: pointer; margin-left: 8px; }
+
+        /* Hidden Cash Memo Template for PDF */
+        #pdf-wrapper { position: fixed; left: -9999px; top: 0; width: 794px; background: white; }
+        .cash-memo {
+            width: 750px; margin: 20px auto; padding: 28px; border: 2px solid #1e293b;
+            background: #ffffff; color: #0f172a;
+        }
+        .memo-top { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
+        .memo-badge {
+            display: inline-block; background: #0f766e; color: white; padding: 3px 16px;
+            border-radius: 20px; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;
+        }
+        .memo-shop-name { font-size: 1.8rem; font-weight: 700; color: #0f766e; }
+        .memo-shop-sub { font-size: 0.95rem; color: #334155; }
+        .memo-info-grid {
+            display: flex; justify-content: space-between; background: #f8fafc;
+            padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 16px; font-size: 0.95rem;
+        }
+        .memo-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 0.92rem; }
+        .memo-table th, .memo-table td { border: 1px solid #94a3b8; padding: 8px 10px; text-align: left; }
+        .memo-table th { background: #0f766e; color: white; }
+        .memo-table td.num, .memo-table th.num { text-align: right; }
+        .memo-summary { width: 280px; margin-left: auto; border: 1px solid #94a3b8; font-size: 0.95rem; }
+        .memo-summary div { display: flex; justify-content: space-between; padding: 7px 10px; border-bottom: 1px solid #cbd5e1; }
+        .memo-summary div:last-child { border-bottom: none; background: #fef2f2; font-weight: 700; color: #b91c1c; font-size: 1.05rem; }
+        .memo-sign { display: flex; justify-content: space-between; margin-top: 50px; padding-top: 8px; }
+        .sign-box { border-top: 1px solid #334155; width: 170px; text-align: center; font-size: 0.9rem; padding-top: 4px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-top">
+        <div class="header-title">
+            <h1 id="displayShopName">আহনাফ টেলিকম - বাকি খাতা</h1>
+            <p id="displayShopSub">ডিজিটাল কাস্টমার হিসাব ও ক্যাশ মেমো</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn-sm" onclick="openShopModal()">দোকানের তথ্য</button>
+            <button class="btn-sm" onclick="exportBackup()">ব্যাকআপ</button>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="stats-grid">
+        <div class="stat-card due">
+            <div class="stat-label">মোট বাকি পাবো</div>
+            <div class="stat-val" id="totalDueStat">৳ ০</div>
+        </div>
+        <div class="stat-card paid">
+            <div class="stat-label">মোট জমা হয়েছে</div>
+            <div class="stat-val" id="totalPaidStat">৳ ০</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">মোট কাস্টমার</div>
+            <div class="stat-val" id="totalCustStat">০ জন</div>
+        </div>
+    </div>
+
+    <div class="action-bar">
+        <input type="text" id="searchInput" class="search-box" placeholder="কাস্টমারের নাম বা মোবাইল নাম্বার লিখুন..." oninput="renderCustomers()">
+        <button class="btn-primary" onclick="openAddCustomerModal()">+ নতুন কাস্টমার যোগ করুন</button>
+    </div>
+
+    <div class="customer-list" id="customerList"></div>
+</div>
+
+<!-- Add Customer Modal -->
+<div class="modal" id="addCustomerModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h2>নতুন কাস্টমার যোগ করুন</h2>
+            <button class="close-btn" onclick="closeModal('addCustomerModal')">&times;</button>
+        </div>
+        <div class="form-group">
+            <label>কাস্টমারের নাম *</label>
+            <input type="text" id="custName" placeholder="কাস্টমারের পূর্ণ নাম লিখুন">
+        </div>
+        <div class="form-group">
+            <label>মোবাইল নাম্বার</label>
+            <input type="tel" id="custPhone" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="form-group">
+            <label>তারিখ (অটোমেটিক সেট)</label>
+            <input type="date" id="custDate">
+        </div>
+        <div class="form-group">
+            <label>শুরুর বাকি টাকা (যদি থাকে)</label>
+            <input type="number" id="custInitialDue" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+            <label>বিবরণ</label>
+            <input type="text" id="custDesc" placeholder="যেমন: ফটোকপি, প্রিন্ট বা পণ্যের বিবরণ">
+        </div>
+        <button class="btn-primary" style="width:100%" onclick="saveNewCustomer()">কাস্টমার সেভ করুন</button>
+    </div>
+</div>
+
+<!-- Customer Detail & Transaction Modal -->
+<div class="modal" id="detailModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div>
+                <h2 id="detailName">কাস্টমারের নাম</h2>
+                <small id="detailPhone" style="color:var(--muted)"></small>
+            </div>
+            <button class="close-btn" onclick="closeModal('detailModal')">&times;</button>
+        </div>
+
+        <div style="background:#f8fafc; padding:12px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div>
+                <div style="font-size:0.85rem; color:var(--muted)">বর্তমান নিট বাকি</div>
+                <div id="detailBalance" style="font-size:1.35rem; font-weight:700; color:var(--danger)">৳ ০</div>
+            </div>
+            <button class="memo-btn" style="padding:8px 12px; font-size:0.9rem;" onclick="downloadCurrentMemo()">📄 ক্যাশ মেমো (PDF)</button>
+        </div>
+
+        <div class="form-group">
+            <label>টাকার পরিমাণ *</label>
+            <input type="number" id="txAmount" placeholder="টাকা লিখুন" min="1">
+        </div>
+        <div class="form-group">
+            <label>বিবরণ</label>
+            <input type="text" id="txNote" placeholder="কী বাবদ বাকি বা জমা">
+        </div>
+        <div class="form-group">
+            <label>তারিখ</label>
+            <input type="date" id="txDate">
+        </div>
+
+        <div class="tx-actions">
+            <button class="btn-due" onclick="addTransaction('due')">+ বাকি দিলাম</button>
+            <button class="btn-pay" onclick="addTransaction('paid')">- টাকা জমা নিলাম</button>
+        </div>
+
+        <h3 style="font-size:1rem; margin:12px 0 8px;">লেনদেনের তালিকা</h3>
+        <div id="txHistory"></div>
+        <div style="margin-top:16px; text-align:right;">
+            <button class="del-btn" onclick="deleteCustomer()">কাস্টমার ডিলিট করুন</button>
+        </div>
+    </div>
+</div>
+
+<!-- Shop Settings Modal -->
+<div class="modal" id="shopModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h2>দোকানের তথ্য সেট করুন</h2>
+            <button class="close-btn" onclick="closeModal('shopModal')">&times;</button>
+        </div>
+        <div class="form-group">
+            <label>দোকানের নাম</label>
+            <input type="text" id="shopNameInput">
+        </div>
+        <div class="form-group">
+            <label>বিবরণ / প্রোপ্রাইটর</label>
+            <input type="text" id="shopSubInput">
+        </div>
+        <div class="form-group">
+            <label>মোবাইল নাম্বার</label>
+            <input type="text" id="shopPhoneInput">
+        </div>
+        <div class="form-group">
+            <label>ঠিকানা</label>
+            <input type="text" id="shopAddressInput">
+        </div>
+        <button class="btn-primary" style="width:100%" onclick="saveShopInfo()">তথ্য সেভ করুন</button>
+    </div>
+</div>
+
+<!-- Hidden Cash Memo Area -->
+<div id="pdf-wrapper">
+    <div class="cash-memo" id="cashMemoArea">
+        <div class="memo-top">
+            <div class="memo-badge">ক্যাশ মেমো / বাকি হিসাব বিবরণী</div>
+            <div class="memo-shop-name" id="mShopName">আহনাফ টেলিকম</div>
+            <div class="memo-shop-sub" id="mShopSub">কম্পিউটার, প্রিন্ট ও ফটোকপি সার্ভিস</div>
+            <div class="memo-shop-sub" id="mShopContact"></div>
+        </div>
+        <div class="memo-info-grid">
+            <div>
+                <strong>কাস্টমারের নাম:</strong> <span id="mCustName"></span><br>
+                <strong>মোবাইল:</strong> <span id="mCustPhone"></span>
+            </div>
+            <div style="text-align:right;">
+                <strong>মেমো নং:</strong> <span id="mMemoNo"></span><br>
+                <strong>তারিখ:</strong> <span id="mDate"></span>
+            </div>
+        </div>
+        <table class="memo-table">
+            <thead>
+                <tr>
+                    <th style="width:45px;">নং</th>
+                    <th style="width:110px;">তারিখ</th>
+                    <th>বিবরণ</th>
+                    <th class="num" style="width:110px;">বাকি (+)</th>
+                    <th class="num" style="width:110px;">জমা (-)</th>
+                </tr>
+            </thead>
+            <tbody id="mTableBody"></tbody>
+        </table>
+        <div class="memo-summary">
+            <div><span>মোট বাকি:</span><span id="mTotalDue">৳ ০</span></div>
+            <div><span>মোট জমা:</span><span id="mTotalPaid">৳ ০</span></div>
+            <div><span>নিট পাওনা বাকি:</span><span id="mNetDue">৳ ০</span></div>
+        </div>
+        <div class="memo-sign">
+            <div class="sign-box">ক্রেতার স্বাক্ষর</div>
+            <div class="sign-box">বিক্রেতার স্বাক্ষর</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('baki_khata_customers') || '[]');
+    let shopInfo = JSON.parse(localStorage.getItem('baki_khata_shop') || JSON.stringify({
+        name: 'আহনাফ টেলিকম',
+        sub: 'কম্পিউটার, প্রিন্ট, ফটোকপি ও ডিজিটাল সার্ভিস',
+        phone: '',
+        address: 'বাঘাইছড়ি, রাঙ্গামাটি'
+    }));
+    let selectedCustId = null;
+
+    function getTodayISO() {
+        const d = new Date();
+        return d.toISOString().split('T')[0];
+    }
+
+    function formatDateBN(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-');
+        return `${d}/${m}/${y}`;
+    }
+
+    function saveAll() {
+        localStorage.setItem('baki_khata_customers', JSON.stringify(customers));
+        renderCustomers();
+    }
+
+    function updateShopHeader() {
+        document.getElementById('displayShopName').textContent = shopInfo.name + ' - বাকি খাতা';
+        document.getElementById('displayShopSub').textContent = shopInfo.sub;
+    }
+
+    function openAddCustomerModal() {
+        document.getElementById('custName').value = '';
+        document.getElementById('custPhone').value = '';
+        document.getElementById('custDate').value = getTodayISO();
+        document.getElementById('custInitialDue').value = '';
+        document.getElementById('custDesc').value = '';
+        document.getElementById('addCustomerModal').classList.add('active');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('active');
+    }
+
+    function saveNewCustomer() {
+        const name = document.getElementById('custName').value.trim();
+        if (!name) { alert('কাস্টমারের নাম লিখুন!'); return; }
+        const phone = document.getElementById('custPhone').value.trim();
+        const date = document.getElementById('custDate').value || getTodayISO();
+        const initialDue = parseFloat(document.getElementById('custInitialDue').value) || 0;
+        const desc = document.getElementById('custDesc').value.trim() || 'পূর্বের/শুরুর বাকি';
+
+        const newCust = {
+            id: Date.now().toString(),
+            name,
+            phone,
+            transactions: []
+        };
+        if (initialDue > 0) {
+            newCust.transactions.push({
+                id: Date.now().toString() + '_1',
+                type: 'due',
+                amount: initialDue,
+                note: desc,
+                date: date
+            });
+        }
+        customers.unshift(newCust);
+        saveAll();
+        closeModal('addCustomerModal');
+    }
+
+    function calcCustomerTotals(cust) {
+        let due = 0, paid = 0;
+        cust.transactions.forEach(t => {
+            if (t.type === 'due') due += t.amount;
+            else paid += t.amount;
+        });
+        return { due, paid, net: due - paid };
+    }
+
+    function renderCustomers() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        const list = document.getElementById('customerList');
+        list.innerHTML = '';
+
+        let grandDue = 0, grandPaid = 0;
+        customers.forEach(c => {
+            const t = calcCustomerTotals(c);
+            grandDue += t.net > 0 ? t.net : 0;
+            grandPaid += t.paid;
+        });
+
+        document.getElementById('totalDueStat').textContent = '৳ ' + grandDue.toLocaleString('bn-BD');
+        document.getElementById('totalPaidStat').textContent = '৳ ' + grandPaid.toLocaleString('bn-BD');
+        document.getElementById('totalCustStat').textContent = customers.length.toLocaleString('bn-BD') + ' জন';
+
+        const filtered = customers.filter(c =>
+            c.name.toLowerCase().includes(q) || (c.phone && c.phone.includes(q))
+        );
+
+        if (filtered.length === 0) {
+            list.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">কোনো কাস্টমার পাওয়া যায়নি। নতুন কাস্টমার যোগ করুন।</div>';
+            return;
+        }
+
+        filtered.forEach(c => {
+            const t = calcCustomerTotals(c);
+            const card = document.createElement('div');
+            card.className = 'customer-card';
+            card.innerHTML = `
+                <div class="cust-info" onclick="openDetailModal('${c.id}')">
+                    <div class="cust-name">${c.name}</div>
+                    <div class="cust-meta">${c.phone || 'মোবাইল নাম্বার নেই'} • লেনদেন: ${c.transactions.length}টি</div>
+                </div>
+                <div class="cust-right">
+                    <div class="cust-balance ${t.net <= 0 ? 'clear' : ''}">৳ ${t.net.toLocaleString('bn-BD')}</div>
+                    <button class="memo-btn" onclick="downloadCashMemo('${c.id}')">ক্যাশ মেমো PDF</button>
+                </div>
+            `;
+            list.appendChild(card);
+        });
+    }
+
+    function openDetailModal(id) {
+        selectedCustId = id;
+        const cust = customers.find(c => c.id === id);
+        if (!cust) return;
+        const t = calcCustomerTotals(cust);
+
+        document.getElementById('detailName').textContent = cust.name;
+        document.getElementById('detailPhone').textContent = cust.phone || 'মোবাইল নাম্বার নেই';
+        document.getElementById('detailBalance').textContent = '৳ ' + t.net.toLocaleString('bn-BD');
+        document.getElementById('txAmount').value = '';
+        document.getElementById('txNote').value = '';
+        document.getElementById('txDate').value = getTodayISO();
+
+        const hist = document.getElementById('txHistory');
+        hist.innerHTML = '';
+        if (cust.transactions.length === 0) {
+            hist.innerHTML = '<p style="color:#64748b; font-size:0.9rem;">এখনো কোনো লেনদেন নেই।</p>';
+        } else {
+            [...cust.transactions].reverse().forEach(tx => {
+                const row = document.createElement('div');
+                row.className = 'tx-item';
+                row.innerHTML = `
+                    <div>
+                        <div style="font-weight:600;">${tx.note || (tx.type === 'due' ? 'বাকি' : 'জমা')}</div>
+                        <small style="color:#64748b;">${formatDateBN(tx.date)}</small>
+                    </div>
+                    <div>
+                        <span class="${tx.type === 'due' ? 'tx-due' : 'tx-pay'}">
+                            ${tx.type === 'due' ? '+' : '-'} ৳ ${tx.amount.toLocaleString('bn-BD')}
+                        </span>
+                        <button class="del-btn" onclick="deleteTx('${tx.id}')">মুছুন</button>
+                    </div>
+                `;
+                hist.appendChild(row);
+            });
+        }
+        document.getElementById('detailModal').classList.add('active');
+    }
+
+    function addTransaction(type) {
+        const amount = parseFloat(document.getElementById('txAmount').value);
+        if (!amount || amount <= 0) { alert('সঠিক টাকার পরিমাণ লিখুন!'); return; }
+        const note = document.getElementById('txNote').value.trim() || (type === 'due' ? 'বাকি গ্রহণ' : 'নগদ জমা');
+        const date = document.getElementById('txDate').value || getTodayISO();
+
+        const cust = customers.find(c => c.id === selectedCustId);
+        if (!cust) return;
+        cust.transactions.push({
+            id: Date.now().toString(),
+            type,
+            amount,
+            note,
+            date
+        });
+        saveAll();
+        openDetailModal(selectedCustId);
+    }
+
+    function deleteTx(txId) {
+        if (!confirm('এই লেনদেনটি মুছে ফেলবেন?')) return;
+        const cust = customers.find(c => c.id === selectedCustId);
+        if (!cust) return;
+        cust.transactions = cust.transactions.filter(t => t.id !== txId);
+        saveAll();
+        openDetailModal(selectedCustId);
+    }
+
+    function deleteCustomer() {
+        if (!confirm('এই কাস্টমারের সব হিসাব মুছে ফেলবেন?')) return;
+        customers = customers.filter(c => c.id !== selectedCustId);
+        saveAll();
+        closeModal('detailModal');
+    }
+
+    function openShopModal() {
+        document.getElementById('shopNameInput').value = shopInfo.name;
+        document.getElementById('shopSubInput').value = shopInfo.sub;
+        document.getElementById('shopPhoneInput').value = shopInfo.phone;
+        document.getElementById('shopAddressInput').value = shopInfo.address;
+        document.getElementById('shopModal').classList.add('active');
+    }
+
+    function saveShopInfo() {
+        shopInfo = {
+            name: document.getElementById('shopNameInput').value.trim() || 'আহনাফ টেলিকম',
+            sub: document.getElementById('shopSubInput').value.trim(),
+            phone: document.getElementById('shopPhoneInput').value.trim(),
+            address: document.getElementById('shopAddressInput').value.trim()
+        };
+        localStorage.setItem('baki_khata_shop', JSON.stringify(shopInfo));
+        updateShopHeader();
+        closeModal('shopModal');
+    }
+
+    function downloadCurrentMemo() {
+        if (selectedCustId) downloadCashMemo(selectedCustId);
+    }
+
+    function downloadCashMemo(custId) {
+        const cust = customers.find(c => c.id === custId);
+        if (!cust) return;
+        const totals = calcCustomerTotals(cust);
+
+        document.getElementById('mShopName').textContent = shopInfo.name;
+        document.getElementById('mShopSub').textContent = shopInfo.sub;
+        document.getElementById('mShopContact').textContent =
+            [shopInfo.address, shopInfo.phone ? 'মোবাইল: ' + shopInfo.phone : ''].filter(Boolean).join(' | ');
+
+        document.getElementById('mCustName').textContent = cust.name;
+        document.getElementById('mCustPhone').textContent = cust.phone || 'প্রযোজ্য নয়';
+        document.getElementById('mMemoNo').textContent = 'MEMO-' + cust.id.slice(-5);
+        document.getElementById('mDate').textContent = formatDateBN(getTodayISO());
+
+        const tbody = document.getElementById('mTableBody');
+        tbody.innerHTML = '';
+        if (cust.transactions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">কোনো লেনদেন পাওয়া যায়নি</td></tr>';
+        } else {
+            cust.transactions.forEach((tx, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${(i + 1).toLocaleString('bn-BD')}</td>
+                    <td>${formatDateBN(tx.date)}</td>
+                    <td>${tx.note}</td>
+                    <td class="num">${tx.type === 'due' ? '৳ ' + tx.amount.toLocaleString('bn-BD') : '-'}</td>
+                    <td class="num">${tx.type === 'paid' ? '৳ ' + tx.amount.toLocaleString('bn-BD') : '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('mTotalDue').textContent = '৳ ' + totals.due.toLocaleString('bn-BD');
+        document.getElementById('mTotalPaid').textContent = '৳ ' + totals.paid.toLocaleString('bn-BD');
+        document.getElementById('mNetDue').textContent = '৳ ' + totals.net.toLocaleString('bn-BD');
+
+        const element = document.getElementById('cashMemoArea');
+        const opt = {
+            margin: 8,
+            filename: `${cust.name}_Cash_Memo.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(element).save();
+    }
+
+    function exportBackup() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ shopInfo, customers }, null, 2));
+        const a = document.createElement('a');
+        a.setAttribute("href", dataStr);
+        a.setAttribute("download", `baki_khata_backup_${getTodayISO()}.json`);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    updateShopHeader();
+    renderCustomers();
+</script>
+</body>
+</html>
